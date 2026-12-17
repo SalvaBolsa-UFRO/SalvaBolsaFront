@@ -85,7 +85,19 @@ flutter test test/login_test.dart
 
 ## Ramas
 
-El trabajo se integra en `develop`. La rama `main` no tiene la aplicación.
+El trabajo se integra en `develop`. La publicación de la web se hace desde `main`.
+
+## Despliegue en la VPS
+
+Tras un `push` a `main`, GitHub Actions analiza y prueba la aplicación, construye
+la web Flutter con Nginx y la envía por SSH. Solo se actualiza el servicio `web`.
+Los pull requests y las demás ramas ejecutan las comprobaciones sin publicar.
+
+Antes de la primera publicación, sigue la guía `deploy/README.md` del repositorio
+**SalvaBolsa** para instalar el receptor y configurar el entorno `vps`. Usa la
+clave de despliegue de `frontend` y define la variable `API_URL` con la URL pública
+completa, por ejemplo `https://salvabolsa.example/api/v1`. Un cambio de URL requiere
+volver a ejecutar el despliegue del último commit de `main`.
 
 ## Docker
 
