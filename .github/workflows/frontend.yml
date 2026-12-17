@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verificar:
@@ -27,3 +27,68 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test --reporter expanded
+
+  desplegar:
+    name: Desplegar frontend en la VPS
+    needs: verificar
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    environment: vps
+    timeout-minutes: 35
+    env:
+      IMAGEN: salvabolsa-frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Construir la imagen del commit probado
+        env:
+          API_URL: ${{ vars.API_URL }}
+        shell: bash
+        run: |
+          if [[ ! "$API_URL" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?/api/v1$ ]]; then
+            echo "::error::Configura API_URL en el entorno vps, por ejemplo https://salvabolsa.example/api/v1"
+            exit 1
+          fi
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --build-arg "API_URL=$API_URL" \
+            --tag "$IMAGEN:$GITHUB_SHA" .
+
+      - name: Comprobar que main sigue en este commit
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$actual" == "$GITHUB_SHA" ]]; then
+            echo "vigente=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main cambió. Se omite el despliegue de $GITHUB_SHA."
+          fi
+
+      - name: Enviar la imagen y esperar la verificación de la VPS
+        if: steps.revision.outputs.vigente == 'true'
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?Falta VPS_HOST}" "${VPS_USER:?Falta VPS_USER}"
+          : "${VPS_SSH_KEY:?Falta VPS_SSH_KEY}" "${VPS_KNOWN_HOSTS:?Falta VPS_KNOWN_HOSTS}"
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -f "$dir/key" "$dir/known_hosts"; rmdir "$dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > "$dir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$dir/known_hosts"
+          unset VPS_SSH_KEY
+          docker image save "$IMAGEN:$GITHUB_SHA" | gzip -1 | \
+            ssh -T -i "$dir/key" -p "$VPS_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
+              -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$dir/known_hosts" \
+              -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+              "$VPS_USER@$VPS_HOST" "$GITHUB_SHA"
