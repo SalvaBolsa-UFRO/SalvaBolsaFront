@@ -87,6 +87,10 @@ flutter test test/login_test.dart
 
 El trabajo se integra en `develop`. La publicación de la web se hace desde `main`.
 
+Cuando pasan las pruebas de un `push` a `main`, GitHub Actions también genera
+un [APK de Android para pruebas](docs/movil.md#descargar-el-apk-desde-github)
+que se puede descargar durante 14 días.
+
 ## Despliegue en la VPS
 
 Tras un `push` a `main`, GitHub Actions analiza y prueba la aplicación, construye
