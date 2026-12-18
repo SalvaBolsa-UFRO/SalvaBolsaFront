@@ -21,6 +21,7 @@ import '../services/plataforma.dart';
 import '../screens/publico/recuperar_password.dart';
 import '../screens/publico/registro_comercio.dart';
 import '../screens/publico/registro_vecino.dart';
+import '../screens/publico/terminos.dart';
 import '../screens/publico/verificar_correo.dart';
 import '../screens/vecino/compra/carrito.dart';
 import '../screens/vecino/compra/pago.dart';
@@ -304,6 +305,8 @@ class _AplicacionState extends State<Aplicacion> {
             sesion.rol,
           ),
         );
+      case rutaTerminos:
+        return const PaginaTerminos();
       case '/comercio/ayuda':
         return const PaginaAyuda(recorrido: Recorrido.comercio, elegir: false);
     }

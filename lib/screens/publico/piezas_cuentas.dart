@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../../app/tema.dart';
 import '../../widgets/formulario.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/piezas.dart';
+import 'terminos.dart';
 import 'validacion_cuentas.dart';
 
 /// Columna angosta con el título de la página, como Entrar.
@@ -154,8 +156,10 @@ class _CampoClaveState extends State<CampoClave> {
   }
 }
 
-/// Casilla obligatoria de términos de uso y política de privacidad (RF-01).
-class CasillaTerminos extends StatelessWidget {
+/// Casilla obligatoria de términos de uso y política de privacidad (RF-01,
+/// RNF-39). Los dos nombres son enlaces a [rutaTerminos] que no dejan la
+/// página, para no perder el formulario a medio llenar.
+class CasillaTerminos extends StatefulWidget {
   const CasillaTerminos({
     super.key,
     required this.marcada,
@@ -168,18 +172,50 @@ class CasillaTerminos extends StatelessWidget {
   final VoidCallback alPulsar;
   final String? error;
   @override
+  State<CasillaTerminos> createState() => _CasillaTerminosState();
+}
+
+class _CasillaTerminosState extends State<CasillaTerminos> {
+  late final terminos = TapGestureRecognizer()..onTap = _abrir;
+  late final privacidad = TapGestureRecognizer()..onTap = _abrir;
+
+  void _abrir() => abrirTerminos(context);
+
+  @override
+  void dispose() {
+    terminos.dispose();
+    privacidad.dispose();
+    super.dispose();
+  }
+
+  TextSpan _enlace(String texto, TapGestureRecognizer al) => TextSpan(
+    text: texto,
+    recognizer: al,
+    style: letra(peso: 600, color: verde, decoracion: TextDecoration.underline),
+  );
+
+  @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Opcion(
         texto: 'Acepto los términos de uso y la política de privacidad.',
-        marcada: marcada,
-        foco: foco,
-        invalido: error != null,
+        rico: TextSpan(
+          children: [
+            const TextSpan(text: 'Acepto los '),
+            _enlace('términos de uso', terminos),
+            const TextSpan(text: ' y la '),
+            _enlace('política de privacidad', privacidad),
+            const TextSpan(text: '.'),
+          ],
+        ),
+        marcada: widget.marcada,
+        foco: widget.foco,
+        invalido: widget.error != null,
         simple: true,
-        alPulsar: alPulsar,
+        alPulsar: widget.alPulsar,
       ),
-      if (error != null) MensajeError(error),
+      if (widget.error != null) MensajeError(widget.error!),
     ],
   );
 }
