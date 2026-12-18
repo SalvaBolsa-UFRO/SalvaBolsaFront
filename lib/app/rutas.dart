@@ -1,4 +1,7 @@
 const descubrir = '/vecino/descubrir', resumen = '/comercio/resumen';
+
+/// Términos de uso y política de privacidad (RNF-39). Pública.
+const rutaTerminos = '/terminos';
 const paginas = {
   '/': 'Inicio',
   '/entrar': 'Entrar',
@@ -9,6 +12,7 @@ const paginas = {
   '/restablecer-password': 'Crear contraseña nueva',
   '/sin-permiso': 'No puedes ver esta página',
   '/ayuda': 'Ayuda',
+  rutaTerminos: 'Términos de uso y privacidad',
   descubrir: 'Descubrir',
   '$descubrir/:id': 'Detalle de la bolsa',
   '/vecino/carrito': 'Carrito',

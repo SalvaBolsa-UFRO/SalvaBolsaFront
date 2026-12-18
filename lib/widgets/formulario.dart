@@ -775,9 +775,14 @@ class Opcion extends StatefulWidget {
     this.foco,
     this.invalido = false,
     this.simple = false,
+    this.rico,
   });
   final String texto;
   final bool marcada, invalido;
+
+  /// Texto con enlaces en lugar de [texto]. La casilla se anuncia con
+  /// [texto] y los enlaces quedan aparte para los lectores de pantalla.
+  final InlineSpan? rico;
 
   /// Sin borde ni fondo: una casilla suelta, como un filtro.
   final bool simple;
@@ -808,6 +813,7 @@ class _OpcionState extends State<Opcion> {
         : Checkbox(
             value: w.marcada,
             focusNode: w.foco,
+            semanticLabel: w.rico == null ? null : w.texto,
             onChanged: (_) => w.alPulsar(),
             activeColor: verde,
             side: BorderSide(color: w.invalido ? rojo : textoSuave, width: 2),
@@ -826,8 +832,8 @@ class _OpcionState extends State<Opcion> {
           canRequestFocus: false,
           skipTraversal: true,
           onFocusChange: (f) => setState(() => enfocada = f),
-          child: MergeSemantics(
-            child: Container(
+          child: _semantica(
+            Container(
               constraints: const BoxConstraints(minHeight: 48),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: w.simple
@@ -859,7 +865,11 @@ class _OpcionState extends State<Opcion> {
                   SizedBox(width: 28, height: 28, child: control),
                   const SizedBox(width: 8),
                   if (w.icono != null) ...[w.icono!, const SizedBox(width: 10)],
-                  Expanded(child: Text(w.texto, style: letra(alto: 1.4))),
+                  Expanded(
+                    child: w.rico == null
+                        ? Text(w.texto, style: letra(alto: 1.4))
+                        : Text.rich(w.rico!, style: letra(alto: 1.4)),
+                  ),
                 ],
               ),
             ),
@@ -868,6 +878,11 @@ class _OpcionState extends State<Opcion> {
       ),
     );
   }
+
+  // Con enlaces no se funde todo en un solo nodo: cada enlace debe poder
+  // abrirse por separado.
+  Widget _semantica(Widget fila) =>
+      widget.rico == null ? MergeSemantics(child: fila) : fila;
 }
 
 /// Fila de botones de un formulario.

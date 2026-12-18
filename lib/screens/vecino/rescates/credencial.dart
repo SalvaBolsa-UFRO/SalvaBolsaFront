@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:clock/clock.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qr/qr.dart';
 
 import '../../../app/tema.dart';
 import '../../../models/compra.dart';
@@ -16,6 +15,7 @@ import '../../../services/plataforma.dart';
 import '../../../widgets/formulario.dart';
 import '../../../widgets/iconos.dart';
 import '../../../widgets/piezas.dart';
+import '../../../widgets/qr_marca.dart';
 import '../compra/reglas_compra.dart';
 import 'reglas_rescates.dart';
 
@@ -321,7 +321,7 @@ class _Codigo extends StatelessWidget {
             child: Semantics(
               image: true,
               label: 'Código QR de retiro del pedido ${c.numeroPedido}',
-              child: CustomPaint(painter: PintorQr(c.qrToken)),
+              child: QrMarca(c.qrToken),
             ),
           ),
         ),
@@ -417,42 +417,3 @@ void pantallaCompleta(BuildContext context, Credencial c) => showDialog<void>(
     ),
   ),
 );
-
-/// Dibuja el QR con un margen blanco de 4 módulos, como pide la norma.
-class PintorQr extends CustomPainter {
-  PintorQr(this.datos)
-    : imagen = QrImage(
-        QrCode(
-          payload: QrPayload.fromString(datos),
-          errorCorrectLevel: QrErrorCorrectLevel.medium,
-        ),
-      );
-  final String datos;
-  final QrImage imagen;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final n = imagen.moduleCount;
-    final modulo = size.shortestSide / (n + 8);
-    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
-    final tinta = Paint()..color = Colors.black;
-    for (var fila = 0; fila < n; fila++) {
-      for (var col = 0; col < n; col++) {
-        if (imagen.isDark(fila, col)) {
-          canvas.drawRect(
-            Rect.fromLTWH(
-              (col + 4) * modulo,
-              (fila + 4) * modulo,
-              modulo + .5,
-              modulo + .5,
-            ),
-            tinta,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(PintorQr anterior) => anterior.datos != datos;
-}
