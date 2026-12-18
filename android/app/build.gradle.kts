@@ -31,9 +31,13 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Las etiquetas se firman con apksigner fuera del proceso de Gradle.
+            // Los APK de prueba de main y las compilaciones locales siguen siendo instalables.
+            signingConfig = if (providers.environmentVariable("SALVABOLSA_APK_SIN_FIRMA").orNull == "true") {
+                null
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

@@ -52,3 +52,11 @@ app.*.map.json
 .env.*
 !.env.example
 *.local.json
+
+# Firma Android
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+*.keystore.base64
