@@ -20,11 +20,20 @@ import 'carrito.dart';
 import 'cuenta_regresiva.dart';
 import 'reglas_compra.dart';
 
-/// Condiciones marcadas por pedido. Viven mientras la pestaña está
-/// abierta: al volver al carrito y regresar no se pierden (IU-04).
+/// Al volver del carrito se conserva la aceptación solo para la misma compra.
 class MarcasPago {
-  final _marcas = <String, Set<String>>{};
-  Set<String> de(String pedidoId) => _marcas.putIfAbsent(pedidoId, () => {});
+  final _aceptadas = <String, String>{};
+
+  bool acepta(String pedidoId, String detalle) =>
+      _aceptadas[pedidoId] == detalle;
+
+  void alternar(String pedidoId, String detalle) {
+    if (acepta(pedidoId, detalle)) {
+      _aceptadas.remove(pedidoId);
+    } else {
+      _aceptadas[pedidoId] = detalle;
+    }
+  }
 }
 
 /// Paso 2 de 2 (RF-21, P-05): información previa a la compra (IU-06), la
@@ -62,7 +71,12 @@ class _PaginaPagoState extends State<PaginaPago> {
   /// plano se muestra el resultado del pedido, que consulta su estado.
   AppLifecycleListener? vuelta;
 
-  Set<String> get marcadas => widget.marcas.de(widget.pedidoId);
+  String detalleCompra(Pedido p) => [
+    p.direccion,
+    for (final item in p.items)
+      '${item.itemId} ${item.nombre} ${item.precioRemate}',
+    ...condiciones(p),
+  ].join('\n');
 
   Pedido? get pedido {
     for (final p in carrito?.pedidos ?? const <Pedido>[]) {
@@ -135,10 +149,9 @@ class _PaginaPagoState extends State<PaginaPago> {
 
   Future<void> pagar(Pedido p) async {
     if (pagando) return;
-    if (marcadas.length < condicionesCompra.length) {
+    if (!widget.marcas.acepta(p.pedidoId, detalleCompra(p))) {
       setState(
-        () => errorMarcas =
-            'Marca todas las condiciones para continuar con el pago.',
+        () => errorMarcas = 'Acepta las condiciones de compra para continuar.',
       );
       enfocarError(focoMarcas);
       final condiciones = focoMarcas.context;
@@ -214,7 +227,7 @@ class _PaginaPagoState extends State<PaginaPago> {
           const Paso(2),
           if (!fija) Titulo('Pagar tu pedido', tamano: tamanoTitulo(context)),
           const Bajada(
-            'Revisa la información y confirma cada punto antes de pagar.',
+            'Revisa tu pedido y las condiciones de compra antes de pagar.',
           ),
           const SizedBox(height: 28),
           EstadoCarga(
@@ -274,31 +287,30 @@ class _PaginaPagoState extends State<PaginaPago> {
     ),
   );
 
-  Widget _contenido(Pedido p, {required bool mostrarAccion}) {
-    final c = carrito!;
+  List<String> condiciones(Pedido p) {
     final minimo = p.items.fold(0, (a, i) => a + i.valorMinimoGarantizado);
     final ahorro = minimo - p.total;
     final limite = hora(p.limiteRetiro);
     final cierre = p.corteCierre == null ? '' : ' (${hora(p.corteCierre!)})';
     // Texto de cada condición, en el orden de IU-06.
-    final condiciones = {
-      'contenidoSorpresa':
-          'El contenido exacto es sorpresa; se garantiza el valor mínimo '
+    return [
+      'El contenido exacto es sorpresa; se garantiza el valor mínimo '
           'informado.',
-      'alergenos': textoAlergenos(alergenosDeclarados),
-      'valorMinimo':
-          'Valor mínimo garantizado: ${pesos(minimo)}. Ahorras al menos '
+      textoAlergenos(alergenosDeclarados),
+      'Valor mínimo garantizado: ${pesos(minimo)}. Ahorras al menos '
           '${pesos(ahorro < 0 ? 0 : ahorro)}.',
-      'ventanaYLimiteRetiro':
-          'Retiras el ${ventanaRetiro(p.inicio, p.fin)}, a más tardar a las '
+      'Retiras el ${ventanaRetiro(p.inicio, p.fin)}, a más tardar a las '
           '$limite.',
-      'reglaNoRetiro7030':
-          'Si no retiras antes de las $limite, al cierre del local$cierre '
+      'Si no retiras antes de las $limite, al cierre del local$cierre '
           'se reembolsa el 30 % y el producto se descarta.',
-      'sinCancelacionPostPago':
-          'Una vez pagada, la compra no puede cancelarse.',
-      'precioTotal': 'Pagarás ${pesos(p.total)} en total.',
-    };
+      'Una vez pagada, la compra no puede cancelarse.',
+      'Pagarás ${pesos(p.total)} en total.',
+    ];
+  }
+
+  Widget _contenido(Pedido p, {required bool mostrarAccion}) {
+    final c = carrito!;
+    final detalle = detalleCompra(p);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 780),
       child: Column(
@@ -344,28 +356,27 @@ class _PaginaPagoState extends State<PaginaPago> {
                     ),
                 ],
               ),
-              Focus(
-                focusNode: focoMarcas,
-                child: Grupo(
-                  titulo: 'Antes de pagar, confirma que leíste:',
-                  unaColumna: true,
-                  error: errorMarcas,
-                  children: [
-                    for (final MapEntry(:key, :value) in condiciones.entries)
-                      Opcion(
-                        texto: value,
-                        marcada: marcadas.contains(key),
-                        invalido:
-                            errorMarcas != null && !marcadas.contains(key),
-                        alPulsar: () => setState(() {
-                          if (!marcadas.remove(key)) marcadas.add(key);
-                          if (marcadas.length == condicionesCompra.length) {
-                            errorMarcas = null;
-                          }
-                        }),
-                      ),
-                  ],
-                ),
+              Grupo(
+                titulo: 'Condiciones de compra',
+                unaColumna: true,
+                error: errorMarcas,
+                children: [
+                  for (final texto in condiciones(p))
+                    Text(texto, style: letra(alto: 1.45)),
+                  Opcion(
+                    foco: focoMarcas,
+                    texto: 'He leído y acepto todas las condiciones de compra',
+                    marcada: widget.marcas.acepta(p.pedidoId, detalle),
+                    invalido: errorMarcas != null,
+                    alPulsar: () {
+                      if (pagando || vencida) return;
+                      setState(() {
+                        widget.marcas.alternar(p.pedidoId, detalle);
+                        errorMarcas = null;
+                      });
+                    },
+                  ),
+                ],
               ),
               MergeSemantics(
                 child: Wrap(
