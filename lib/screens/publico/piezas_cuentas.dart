@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/tema.dart';
+import '../../services/plataforma.dart';
 import '../../widgets/formulario.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/piezas.dart';
@@ -205,5 +206,40 @@ class Listo extends StatelessWidget {
       icono: icono,
       children: children,
     ),
+  );
+}
+
+/// Pantalla común para el responsable del comercio y el vecino.
+class RevisarCorreo extends StatelessWidget {
+  const RevisarCorreo(this.correo, {super.key});
+  final String correo;
+
+  @override
+  Widget build(BuildContext context) => Listo(
+    titulo: 'Revisa tu correo',
+    detalle: Plataforma.movil
+        ? 'Te enviamos un enlace a $correo. Cópialo desde tu correo '
+              'y pégalo aquí para activar tu cuenta.'
+        : 'Te enviamos un enlace a $correo. Ábrelo para activar tu '
+              'cuenta y después entra con tu correo y contraseña.',
+    children: [
+      Boton(
+        'Ir a Entrar',
+        icono: Lucide.logIn,
+        alPulsar: () => context.go('/entrar'),
+      ),
+      Boton(
+        Plataforma.movil
+            ? 'Pegar enlace de confirmación'
+            : '¿No te llegó? Pide otro enlace',
+        variante: Variante.claro,
+        alPulsar: () => context.go(
+          Uri(
+            path: '/verificar-correo',
+            queryParameters: {'correo': correo},
+          ).toString(),
+        ),
+      ),
+    ],
   );
 }

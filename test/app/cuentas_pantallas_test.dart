@@ -167,7 +167,11 @@ void main() {
 
     await t.enterText(campo(7), 'Av. Alemania 0845');
     await pulsar(t, registrar);
-    expect(find.text('Tu comercio quedó activo'), findsOneWidget);
+    expect(find.text('Revisa tu correo'), findsOneWidget);
+    expect(find.textContaining('local@correo.cl'), findsOneWidget);
+    await pulsar(t, find.text('¿No te llegó? Pide otro enlace'));
+    expect(direccion(t).path, '/verificar-correo');
+    expect(direccion(t).queryParameters['correo'], 'local@correo.cl');
     final cuerpo = ultimoCuerpo(api, '/auth/registro/comercio');
     expect(cuerpo['rutComercial'], '10000013-K');
     expect(cuerpo['local']['horarioHabitualRetiro'], {

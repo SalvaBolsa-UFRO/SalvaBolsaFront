@@ -10,8 +10,7 @@ import '../../widgets/piezas.dart';
 import 'piezas_cuentas.dart';
 import 'validacion_cuentas.dart';
 
-/// Registro de comercio (P-23, RF-02). Si el servidor valida el RUT, la
-/// patente y la dirección, la cuenta queda activa de inmediato.
+/// El responsable confirma su correo antes de iniciar sesión.
 class RegistroComercio extends StatefulWidget {
   const RegistroComercio({super.key, required this.cliente});
   final Cliente cliente;
@@ -44,7 +43,7 @@ class _RegistroComercioState extends State<RegistroComercio> {
         c: TextEditingController(),
   };
   final focos = {for (final c in _campos) c: FocusNode()};
-  String? comuna, error, nombreLocal;
+  String? comuna, error, nombreLocal, correoPendiente;
   bool acepta = false, enviando = false;
   Map<String, String> errores = {};
 
@@ -79,10 +78,16 @@ class _RegistroComercioState extends State<RegistroComercio> {
       enviando = true;
     });
     try {
-      await widget.cliente.registrarComercio(r.cuerpo!);
-      if (mounted) {
-        setState(() => nombreLocal = t('local.nombreComercial').trim());
-      }
+      final pendiente = await widget.cliente.registrarComercio(r.cuerpo!);
+      if (!mounted) return;
+      setState(() {
+        if (pendiente) {
+          final responsable = r.cuerpo!['responsable'] as Map;
+          correoPendiente = responsable['email'] as String;
+        } else {
+          nombreLocal = t('local.nombreComercial').trim();
+        }
+      });
     } catch (fallo) {
       final e = comoErrorApi(fallo);
       if (!mounted) return;
@@ -138,6 +143,7 @@ class _RegistroComercioState extends State<RegistroComercio> {
 
   @override
   Widget build(BuildContext context) {
+    if (correoPendiente != null) return RevisarCorreo(correoPendiente!);
     if (nombreLocal != null) {
       return Listo(
         titulo: 'Tu comercio quedó activo',
@@ -157,8 +163,8 @@ class _RegistroComercioState extends State<RegistroComercio> {
     return PaginaCuenta(
       titulo: 'Registrar mi comercio',
       bajada:
-          'Para comercios formales de Temuco y Padre Las Casas. Validamos el '
-          'RUT, la patente y la dirección al momento, sin revisión manual.',
+          'Para comercios de Temuco y Padre Las Casas. Te enviaremos un '
+          'enlace al correo del responsable para activar la cuenta.',
       children: [
         AutofillGroup(
           child: Formulario(
