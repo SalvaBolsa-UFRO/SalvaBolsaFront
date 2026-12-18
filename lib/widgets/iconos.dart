@@ -15,6 +15,8 @@ abstract final class Lucide {
   static const circleX = IconData(0xe084, fontFamily: _f);
   static const clock = IconData(0xe087, fontFamily: _f);
   static const compass = IconData(0xe09b, fontFamily: _f);
+  static const copy = IconData(0xe09e, fontFamily: _f);
+  static const copyCheck = IconData(0xe3fb, fontFamily: _f);
   static const creditCard = IconData(0xe0aa, fontFamily: _f);
   static const croissant = IconData(0xe2ae, fontFamily: _f);
   static const eye = IconData(0xe0ba, fontFamily: _f);
