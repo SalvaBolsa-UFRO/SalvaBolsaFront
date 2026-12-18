@@ -1,12 +1,9 @@
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/vecino.dart';
 import '../../services/cliente.dart';
 import '../../services/cuentas.dart';
-import '../../services/plataforma.dart';
 import '../../widgets/formulario.dart';
-import '../../widgets/iconos.dart';
 import '../../widgets/piezas.dart';
 import 'piezas_cuentas.dart';
 import 'validacion_cuentas.dart';
@@ -99,33 +96,7 @@ class _RegistroVecinoState extends State<RegistroVecino> {
   @override
   Widget build(BuildContext context) {
     if (registrado != null) {
-      return Listo(
-        titulo: 'Revisa tu correo',
-        detalle: Plataforma.movil
-            ? 'Te enviamos un enlace a $registrado. Cópialo desde tu correo '
-                  'y pégalo aquí para activar tu cuenta.'
-            : 'Te enviamos un enlace a $registrado. Ábrelo para activar tu '
-                  'cuenta y después entra con tu correo y contraseña.',
-        children: [
-          Boton(
-            'Ir a Entrar',
-            icono: Lucide.logIn,
-            alPulsar: () => context.go('/entrar'),
-          ),
-          Boton(
-            Plataforma.movil
-                ? 'Pegar enlace de confirmación'
-                : '¿No te llegó? Pide otro enlace',
-            variante: Variante.claro,
-            alPulsar: () => context.go(
-              Uri(
-                path: '/verificar-correo',
-                queryParameters: {'correo': registrado},
-              ).toString(),
-            ),
-          ),
-        ],
-      );
+      return RevisarCorreo(registrado!);
     }
     return PaginaCuenta(
       titulo: 'Crear cuenta de vecino',

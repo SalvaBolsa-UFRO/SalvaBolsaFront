@@ -256,7 +256,7 @@ class ApiFalsa {
           'usuarioId': 'c9',
           'comercioId': 'k9',
           'rol': 'COMERCIANTE',
-          'estado': 'ACTIVA',
+          'estado': 'PENDIENTE_VERIFICACION',
           'nombreComercial': local['nombreComercial'],
           'comuna': local['comuna'],
           'ubicacion': {'lat': -38.73, 'lng': -72.6},

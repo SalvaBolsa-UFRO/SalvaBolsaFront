@@ -38,6 +38,13 @@ void main() {
     expect(rutValido('10000004-0'), isTrue);
   });
 
+  test('registro comercial: rechaza números cortos y de relleno', () {
+    for (final rut in ['111111-1', '11.111.111-1', '111111111', '00000000-0']) {
+      expect(rutValido(rut), isFalse);
+      expect(erroresComercio(rut: rut), contains('rutComercial'));
+    }
+  });
+
   test('contraseña: de 8 a 72 caracteres con letras y números', () {
     expect(revisarPassword(''), 'Escribe una contraseña.');
     expect(revisarPassword('abc123'), 'Usa al menos 8 caracteres.');

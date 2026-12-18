@@ -14,6 +14,7 @@ import '../../../widgets/piezas.dart';
 import '../../publico/validacion_cuentas.dart' show textoError;
 import '../piezas_dinero.dart';
 import 'cuenta_abono.dart';
+import 'horario_retiro.dart';
 import 'reglas_local.dart';
 
 /// Perfil del local (RF-06, P-20): datos del local, horario y cuenta de
@@ -284,42 +285,6 @@ class _SeccionDatosState extends State<_SeccionDatos> {
         alEnviar: guardar,
       ),
     );
-    Widget lista(
-      String campo,
-      String nombreCampo,
-      String? valor,
-      List<String> opciones,
-      ValueChanged<String> alCambiar, {
-      String? ayuda,
-      bool activo = true,
-    }) => Campo(
-      nombre: nombreCampo,
-      ayuda: ayuda,
-      error: errores[campo],
-      child: CampoLista<String>(
-        valor: valor != null && opciones.contains(valor) ? valor : null,
-        pista: 'Elige la hora',
-        opciones: {for (final h in opciones) h: h},
-        foco: focos[campo],
-        activo: activo,
-        invalido: errores.containsKey(campo),
-        alCambiar: alCambiar,
-      ),
-    );
-
-    // Al cambiar el cierre o el inicio, se borra lo que ya no cabe.
-    final horasCierre = cuartosDeHora(actual: perfil.horaCierre);
-    final horasInicio = cuartosDeHora(
-      hasta: cierre,
-      actual: perfil.inicioRetiro,
-    ).where((h) => cierre == null || h.compareTo(cierre!) < 0).toList();
-    final horasFin = inicio == null
-        ? <String>[]
-        : cuartosDeHora(
-            despues: inicio,
-            hasta: cierre,
-            actual: perfil.finRetiro,
-          );
     return TarjetaSeccion(
       titulo: 'Editar datos del local',
       children: [
@@ -359,38 +324,20 @@ class _SeccionDatosState extends State<_SeccionDatos> {
           alEnviar: guardar,
         ),
         const SizedBox(height: 28),
-        lista(
-          'horaCierre',
-          'Hora de cierre',
-          cierre,
-          horasCierre,
-          (v) => setState(() {
-            cierre = v;
-            if (inicio != null && inicio!.compareTo(v) >= 0) inicio = null;
-            if (fin != null && fin!.compareTo(v) > 0) fin = null;
+        HorarioRetiro(
+          cierre: cierre,
+          inicio: inicio,
+          fin: fin,
+          focos: focos,
+          errores: errores,
+          guardado: perfil,
+          alCambiar: (nuevoCierre, desde, hasta) => setState(() {
+            cierre = nuevoCierre;
+            inicio = desde;
+            fin = hasta;
+            erroresServidor = {...erroresServidor}
+              ..removeWhere((k, _) => k.startsWith('hora'));
           }),
-          ayuda: 'Formato de 24 horas.',
-        ),
-        const SizedBox(height: 28),
-        lista(
-          'horarioHabitualRetiro.inicio',
-          'Horario habitual de retiro: desde',
-          inicio,
-          horasInicio,
-          (v) => setState(() {
-            inicio = v;
-            if (fin != null && fin!.compareTo(v) <= 0) fin = null;
-          }),
-        ),
-        const SizedBox(height: 28),
-        lista(
-          'horarioHabitualRetiro.fin',
-          'Horario habitual de retiro: hasta',
-          fin,
-          horasFin,
-          (v) => setState(() => fin = v),
-          ayuda: 'Debe terminar a más tardar a la hora de cierre.',
-          activo: inicio != null,
         ),
         const SizedBox(height: 28),
         if (errorGuardar != null) ...[

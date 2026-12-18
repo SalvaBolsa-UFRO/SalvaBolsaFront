@@ -47,10 +47,14 @@ const condiciones = [
   'Pagarás',
 ];
 
-Future<void> marcarTodas(WidgetTester t) async {
+Future<void> alternarAceptacion(WidgetTester t) async {
   for (final c in condiciones) {
-    await pulsar(t, find.textContaining(c).first);
+    expect(find.textContaining(c), findsWidgets);
   }
+  await pulsar(
+    t,
+    find.text('He leído y acepto todas las condiciones de compra'),
+  );
 }
 
 void main() {
@@ -202,68 +206,96 @@ void main() {
   });
 
   group('pago', () {
-    testWidgets('pide todas las condiciones y sale a la pasarela una vez', (
-      t,
-    ) async {
-      final api = await abrir(
-        t,
-        '/vecino/carrito/k1/pago',
-        'VECINO',
-        api: conCarrito(),
-      );
-      final pago = '/vecinos/me/pedidos/k1/pago';
-      expect(find.text('PASO 2 DE 2'), findsOneWidget);
-      expect(
-        find.text('Tienes 2 bolsas reservadas (máximo 3 a la vez).'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('Valor mínimo garantizado: \$19.000'),
-        findsOne,
-      );
-      expect(
-        find.textContaining('al cierre del local (21:00) se reembolsa el 30 %'),
-        findsOneWidget,
-      );
-      await pulsar(t, find.text(r'Pagar $6.490'));
-      expect(
-        find.text('Marca todas las condiciones para continuar con el pago.'),
-        findsOneWidget,
-      );
-      expect(api.contar('POST', pago), 0);
+    testWidgets(
+      'se puede desmarcar y un cambio de pedido exige volver a aceptar',
+      (t) async {
+        final api = conCarrito();
+        await abrir(t, '/vecino/carrito/k1/pago', 'VECINO', api: api);
+        final pagar = find.text(r'Pagar $6.490');
+        final aviso = find.text(
+          'Acepta las condiciones de compra para continuar.',
+        );
+        await alternarAceptacion(t);
+        await alternarAceptacion(t);
+        await pulsar(t, pagar);
+        expect(aviso, findsOneWidget);
+        await alternarAceptacion(t);
+        expect(aviso, findsNothing);
+        await pulsar(t, find.text('Volver al carrito'));
+        api.carrito.single['comercio']['direccion'] = 'Las Flores 100';
+        await pulsar(t, find.text('Ir a pagar'));
+        expect(find.textContaining('Las Flores 100'), findsOneWidget);
+        await pulsar(t, pagar);
+        expect(aviso, findsOneWidget);
+        expect(api.contar('POST', '/vecinos/me/pedidos/k1/pago'), 0);
+      },
+    );
 
-      // Las marcas se conservan al volver al paso 1 (IU-04).
-      await marcarTodas(t);
-      await pulsar(t, find.text('Volver al carrito'));
-      await pulsar(t, find.text('Ir a pagar'));
-      expect(ruta(t), '/vecino/carrito/k1/pago');
+    testWidgets(
+      'una aceptación confirma las siete condiciones y abre un solo pago',
+      (t) async {
+        final api = await abrir(
+          t,
+          '/vecino/carrito/k1/pago',
+          'VECINO',
+          api: conCarrito(),
+        );
+        final pago = '/vecinos/me/pedidos/k1/pago';
+        expect(find.text('PASO 2 DE 2'), findsOneWidget);
+        expect(
+          find.text('Tienes 2 bolsas reservadas (máximo 3 a la vez).'),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Valor mínimo garantizado: \$19.000'),
+          findsOne,
+        );
+        expect(
+          find.textContaining(
+            'al cierre del local (21:00) se reembolsa el 30 %',
+          ),
+          findsOneWidget,
+        );
+        await pulsar(t, find.text(r'Pagar $6.490'));
+        expect(
+          find.text('Acepta las condiciones de compra para continuar.'),
+          findsOneWidget,
+        );
+        expect(api.contar('POST', pago), 0);
 
-      final boton = find.text(r'Pagar $6.490');
-      await t.ensureVisible(boton);
-      await t.pumpAndSettle();
-      await t.tap(boton);
-      await t.tap(boton, warnIfMissed: false);
-      await t.pumpAndSettle();
-      expect(api.contar('POST', pago), 1);
-      expect(salidas, ['https://pasarela.example/checkout/ps_k1']);
-      final cuerpo = jsonDecode(
-        api.pedidos.lastWhere((r) => r.url.path.endsWith(pago)).body,
-      );
-      expect(
-        cuerpo['urlRetorno'],
-        'http://localhost/vecino/carrito/k1/resultado',
-      );
-      expect((cuerpo['aceptaciones'] as Map).values, everyElement(true));
-      expect((cuerpo['aceptaciones'] as Map).length, 7);
-      expect(find.text('Abriendo la pasarela…'), findsOneWidget);
-    });
+        // La aceptación se conserva al volver al paso 1 (IU-04).
+        await alternarAceptacion(t);
+        await pulsar(t, find.text('Volver al carrito'));
+        await pulsar(t, find.text('Ir a pagar'));
+        expect(ruta(t), '/vecino/carrito/k1/pago');
+
+        final boton = find.text(r'Pagar $6.490');
+        await t.ensureVisible(boton);
+        await t.pumpAndSettle();
+        await t.tap(boton);
+        await t.tap(boton, warnIfMissed: false);
+        await t.pumpAndSettle();
+        expect(api.contar('POST', pago), 1);
+        expect(salidas, ['https://pasarela.example/checkout/ps_k1']);
+        final cuerpo = jsonDecode(
+          api.pedidos.lastWhere((r) => r.url.path.endsWith(pago)).body,
+        );
+        expect(
+          cuerpo['urlRetorno'],
+          'http://localhost/vecino/carrito/k1/resultado',
+        );
+        expect((cuerpo['aceptaciones'] as Map).values, everyElement(true));
+        expect((cuerpo['aceptaciones'] as Map).length, 7);
+        expect(find.text('Abriendo la pasarela…'), findsOneWidget);
+      },
+    );
 
     testWidgets('pasarela caída: avisa y reintenta con la misma clave', (
       t,
     ) async {
       final api = conCarrito()..pasarelaCaida = true;
       await abrir(t, '/vecino/carrito/k1/pago', 'VECINO', api: api);
-      await marcarTodas(t);
+      await alternarAceptacion(t);
       await pulsar(t, find.text(r'Pagar $6.490'));
       expect(find.textContaining('pasarela de pago no está'), findsOneWidget);
       expect(salidas, isEmpty);

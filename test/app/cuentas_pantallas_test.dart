@@ -8,6 +8,7 @@ import 'package:salvabolsa/services/sesion/almacen.dart';
 
 import '../apoyo/api_falsa.dart';
 import '../sesion_cliente_test.dart' show tokenPrueba;
+import 'm13_resumen_local_test.dart' show elegir;
 
 Future<ApiFalsa> abrir(
   WidgetTester t,
@@ -43,7 +44,7 @@ Future<void> pulsar(WidgetTester t, Finder f) async {
 Finder campo(int i) => find.byType(TextField).at(i);
 
 Future<void> elegirComuna(WidgetTester t, String comuna) async {
-  await pulsar(t, find.byType(DropdownButtonFormField<String>));
+  await pulsar(t, find.byType(DropdownButtonFormField<String>).first);
   await t.tap(find.text(comuna).last);
   await t.pumpAndSettle();
 }
@@ -121,7 +122,7 @@ void main() {
   });
 
   testWidgets('registro de comercio: RUT, servidor y alta', (t) async {
-    final api = await abrir(t, '/registro/comercio');
+    final api = await abrir(t, '/registro/comercio', ancho: 390);
     const datos = [
       'Manuel Huenchullán',
       'local@correo.cl',
@@ -132,13 +133,17 @@ void main() {
       'Panadería Los Aromos',
       'Av. Alemania 0845',
       '9 9123 4567',
-      '21:00',
-      '19:00',
-      '20:15',
     ];
     for (final (i, texto) in datos.indexed) {
       await t.enterText(campo(i), texto);
     }
+    final hasta = find.text('Horario habitual de retiro: hasta');
+    expect(hasta, findsNothing);
+    await elegir(t, 1, '21:00');
+    expect(hasta, findsNothing);
+    await elegir(t, 2, '19:00');
+    expect(hasta, findsOneWidget);
+    await elegir(t, 3, '20:15');
     await elegirComuna(t, 'Temuco');
     await pulsar(
       t,
@@ -167,9 +172,14 @@ void main() {
 
     await t.enterText(campo(7), 'Av. Alemania 0845');
     await pulsar(t, registrar);
-    expect(find.text('Tu comercio quedó activo'), findsOneWidget);
+    expect(find.text('Revisa tu correo'), findsOneWidget);
+    expect(find.textContaining('local@correo.cl'), findsOneWidget);
+    await pulsar(t, find.text('¿No te llegó? Pide otro enlace'));
+    expect(direccion(t).path, '/verificar-correo');
+    expect(direccion(t).queryParameters['correo'], 'local@correo.cl');
     final cuerpo = ultimoCuerpo(api, '/auth/registro/comercio');
     expect(cuerpo['rutComercial'], '10000013-K');
+    expect(cuerpo['local']['horaCierre'], '21:00');
     expect(cuerpo['local']['horarioHabitualRetiro'], {
       'inicio': '19:00',
       'fin': '20:15',
