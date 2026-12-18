@@ -1,0 +1,35 @@
+# Control de versiones
+.git
+.github
+
+# Archivos generados por Flutter
+.dart_tool/
+build/
+.flutter-plugins-dependencies
+.fvm/
+
+# Configuración de editores
+.idea/
+.vscode/
+*.iml
+
+# Plataformas móviles
+android/
+ios/
+
+# Pruebas y documentación
+test/
+integration_test/
+docs/
+coverage/
+
+# Variables de entorno y registros
+.env
+.env.*
+*.log
+**/*.jks
+**/*.keystore
+**/*.p12
+**/*.pfx
+**/key.properties
+**/*.keystore.base64
