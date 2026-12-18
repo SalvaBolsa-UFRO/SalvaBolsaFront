@@ -91,10 +91,8 @@ void main() {
     await t.enterText(campo(2), '9 8765 4321');
     await t.enterText(campo(3), 'Rescate2026');
     await elegirComuna(t, 'Temuco');
-    await pulsar(
-      t,
-      find.text('Acepto los términos de uso y la política de privacidad.'),
-    );
+    // La casilla, no su texto: los nombres del texto son enlaces.
+    await pulsar(t, find.byType(Checkbox));
     await pulsar(t, find.text('Crear cuenta').last);
     // RF-01 A1 y A2: el error va junto al campo y se conservan los datos.
     expect(find.text('El correo ya está registrado.'), findsOneWidget);
@@ -145,10 +143,8 @@ void main() {
     expect(hasta, findsOneWidget);
     await elegir(t, 3, '20:15');
     await elegirComuna(t, 'Temuco');
-    await pulsar(
-      t,
-      find.text('Acepto los términos de uso y la política de privacidad.'),
-    );
+    // La casilla, no su texto: los nombres del texto son enlaces.
+    await pulsar(t, find.byType(Checkbox));
     final registrar = find.widgetWithText(TextButton, 'Registrar mi comercio');
     await pulsar(t, registrar);
     expect(find.text('RUT inválido.'), findsOneWidget);

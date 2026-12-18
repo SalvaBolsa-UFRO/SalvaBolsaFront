@@ -502,26 +502,34 @@ class _MarcoState extends State<Marco> {
               ),
               style: letra(tamano: 15, color: textoSuave, alto: 1.6),
             ),
-            TextButton(
-              style: estiloBoton(
-                color: textoSuave,
-                colorEncima: verdeOscuro,
-                peso: 400,
-                tamano: 15,
-                alto: 44,
-                relleno: EdgeInsets.zero,
-                radioBorde: 4,
-              ),
-              onPressed: () => context.go('/ayuda'),
-              child: const Text(
-                'Ayuda',
-                style: TextStyle(decoration: TextDecoration.underline),
-              ),
+            Wrap(
+              spacing: 24,
+              children: [
+                _enlacePie('Ayuda', '/ayuda'),
+                _enlacePie('Términos y privacidad', rutaTerminos),
+              ],
             ),
             if (kDebugMode) _Conexion(cliente: widget.cliente),
           ],
         ),
       ),
+    ),
+  );
+
+  Widget _enlacePie(String texto, String destino) => TextButton(
+    style: estiloBoton(
+      color: textoSuave,
+      colorEncima: verdeOscuro,
+      peso: 400,
+      tamano: 15,
+      alto: 44,
+      relleno: EdgeInsets.zero,
+      radioBorde: 4,
+    ),
+    onPressed: () => context.go(destino),
+    child: Text(
+      texto,
+      style: const TextStyle(decoration: TextDecoration.underline),
     ),
   );
 
