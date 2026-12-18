@@ -41,8 +41,7 @@ extension Compra on Cliente {
   Future<void> vaciarCarrito() =>
       pedir('/vecinos/me/carrito', metodo: 'DELETE');
 
-  /// Crea la sesión de pago. Todas las condiciones van aceptadas: la
-  /// pantalla no deja pagar sin marcarlas (RNF-40).
+  /// La pantalla exige una aceptación conjunta antes de enviar los siete campos.
   Future<SesionPago> iniciarPago(
     String pedidoId,
     String clave,

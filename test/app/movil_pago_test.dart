@@ -6,13 +6,13 @@ import 'package:salvabolsa/services/pasarela/memoria.dart';
 import 'package:salvabolsa/services/plataforma.dart';
 import 'package:salvabolsa/services/sesion/almacen.dart';
 
-import 'm11_compra_test.dart' show conCarrito, marcarTodas, ruta;
+import 'm11_compra_test.dart' show conCarrito, alternarAceptacion, ruta;
 import 'm4_pantallas_test.dart' show abrir, pulsar;
 
 const pagina = '/vecino/carrito/k1/pago';
 
 Future<void> pagar(WidgetTester t) async {
-  await marcarTodas(t);
+  await alternarAceptacion(t);
   await pulsar(t, find.text(r'Pagar $6.490'));
 }
 

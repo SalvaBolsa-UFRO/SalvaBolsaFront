@@ -11,13 +11,16 @@ extension Cuentas on Cliente {
     autenticado: false,
   );
 
-  /// Crea y habilita una cuenta de comercio (registrarComercio).
-  Future<void> registrarComercio(Map<String, Object?> datos) => pedir(
-    '/auth/registro/comercio',
-    metodo: 'POST',
-    cuerpo: datos,
-    autenticado: false,
-  );
+  /// Indica si el responsable debe verificar su correo para poder entrar.
+  Future<bool> registrarComercio(Map<String, Object?> datos) async {
+    final respuesta = await pedir(
+      '/auth/registro/comercio',
+      metodo: 'POST',
+      cuerpo: datos,
+      autenticado: false,
+    );
+    return respuesta['estado'] == 'PENDIENTE_VERIFICACION';
+  }
 
   /// Confirma el correo con el código del enlace (confirmarVerificacionEmail).
   Future<void> confirmarCorreo(String token) => pedir(
