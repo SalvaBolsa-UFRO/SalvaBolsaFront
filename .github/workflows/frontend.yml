@@ -2,6 +2,8 @@ name: Frontend
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
     branches: [develop, main]
 
@@ -15,10 +17,24 @@ concurrency:
 jobs:
   verificar:
     name: Analizar y probar
+    if: >-
+      github.event_name == 'pull_request' ||
+      (!github.event.deleted && (github.ref_type != 'tag' || (github.event.created && !github.event.forced)))
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      nombre: ${{ steps.etiqueta.outputs.nombre }}
+      codigo: ${{ steps.etiqueta.outputs.codigo }}
+      objeto: ${{ steps.etiqueta.outputs.objeto }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '1' }}
+          persist-credentials: false
+      - name: Validar la etiqueta y el commit de main
+        if: github.ref_type == 'tag'
+        id: etiqueta
+        run: python3 .github/scripts/version_android.py "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .fvmrc
@@ -31,12 +47,14 @@ jobs:
   apk:
     name: Generar APK de Android
     needs: verificar
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     environment:
-      name: vps
+      name: ${{ github.ref_type == 'tag' && 'android-release' || 'vps' }}
       deployment: false
+    outputs:
+      archivo: ${{ steps.sin_firma.outputs.artifact-id }}
     env:
       APK: SalvaBolsa-${{ github.run_number }}-${{ github.run_attempt }}.apk
     steps:
@@ -54,28 +72,85 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Compilar un APK universal de prueba
+      - name: Compilar un APK universal
         env:
           API_URL: ${{ vars.API_URL }}
+          VERSION: ${{ needs.verificar.outputs.nombre }}
+          CODIGO: ${{ needs.verificar.outputs.codigo }}
+          SALVABOLSA_APK_SIN_FIRMA: ${{ github.ref_type == 'tag' }}
         shell: bash
         run: |
           if [[ ! "$API_URL" =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?/api/v1$ ]]; then
-            echo "::error::Configura API_URL en el entorno vps, por ejemplo https://salvabolsa.example/api/v1"
+            echo "::error::Configura API_URL en el entorno correspondiente, por ejemplo https://salvabolsa.example/api/v1"
             exit 1
           fi
+          version=(--build-number="$GITHUB_RUN_NUMBER")
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=(--build-name="${VERSION:?}" --build-number="${CODIGO:?}")
+          fi
           # Flutter debe regenerar el registro de plugins sin las dependencias de desarrollo.
-          flutter build apk --release --build-number="$GITHUB_RUN_NUMBER" \
-            --dart-define="API_URL=$API_URL"
+          flutter build apk --release "${version[@]}" --dart-define="API_URL=$API_URL"
+
+      - name: Verificar el APK de prueba de main
+        if: github.ref == 'refs/heads/main'
+        run: |
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$RUNNER_TEMP/$APK"
 
       - name: Publicar el APK descargable
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
           path: ${{ runner.temp }}/${{ env.APK }}
           archive: false
           if-no-files-found: error
           retention-days: 14
+
+      - name: Transferir el APK de la etiqueta al trabajo de firma
+        if: github.ref_type == 'tag'
+        id: sin_firma
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-sin-firma-${{ github.run_attempt }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  publicar:
+    name: Firmar y publicar SalvaBolsa.apk
+    needs: [verificar, apk]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: android-releases
+    permissions:
+      contents: write
+    environment:
+      name: android-release
+      deployment: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.apk.outputs.archivo }}
+          path: ${{ runner.temp }}/apk
+          digest-mismatch: error
+      - name: Firmar y validar la identidad del APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: python3 .github/scripts/firmar_android.py "$RUNNER_TEMP/apk/app-release.apk"
+      - name: Crear la release con notas automáticas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OBJETO_TAG: ${{ needs.verificar.outputs.objeto }}
+        run: python3 .github/scripts/publicar_android.py
 
   desplegar:
     name: Desplegar frontend en la VPS
