@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -401,6 +402,38 @@ void main() {
       await t.pump(const Duration(seconds: 7));
       await t.pumpAndSettle();
       expect(api.contar('GET', '/vecinos/me/pedidos/k1/credencial'), 2);
+    });
+
+    testWidgets('copia el código de respaldo de un toque', (t) async {
+      String? copiado;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (llamada) async {
+          if (llamada.method == 'Clipboard.setData') {
+            copiado = (llamada.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      final api = ApiFalsa()..rescates.add(pedidoFalso('k1', 'CONFIRMADA'));
+      await abrir(t, '/vecino/rescates/k1/credencial', 'VECINO', api: api);
+      await pulsar(t, find.text('Copiar código'));
+      expect(copiado, '482913');
+      expect(find.text('Código copiado'), findsOneWidget);
+      await t.pump(const Duration(seconds: 2));
+      expect(find.text('Copiar código'), findsOneWidget);
+
+      // También a pantalla completa.
+      copiado = null;
+      await pulsar(t, find.text('Ver a pantalla completa'));
+      await pulsar(t, find.text('Copiar código').last);
+      expect(copiado, '482913');
     });
 
     testWidgets('ajena, inexistente o resuelta: no se muestra', (t) async {

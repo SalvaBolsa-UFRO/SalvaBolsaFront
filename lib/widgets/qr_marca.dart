@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
+import '../app/tema.dart';
+
 /// Isotipo oficial que va al centro del QR (512 px, nítido a pantalla
 /// completa en pantallas de alta densidad).
 const logoQr = AssetImage('assets/imagenes/marca_qr.png');
@@ -28,19 +30,21 @@ List<int> centrosAlineacion(int version) {
   return [6, for (var i = cantidad - 2; i >= 0; i--) ultimo - i * paso];
 }
 
-/// Lado, en módulos, del recuadro blanco del logo: el mayor número impar
-/// que no pasa del 18 % del lado del símbolo, centrado en la grilla. Es 0
-/// (QR sin logo) si el recuadro taparía un patrón de alineación, como pasa
-/// en las versiones que tienen uno justo al centro.
+/// Lado, en módulos, del recuadro blanco del logo, centrado en la grilla:
+/// el mayor número impar que no pasa del 22 % del lado del símbolo y no
+/// tapa ningún patrón de alineación, sin bajar del 16 %. Es 0 (QR sin logo)
+/// si no cabe, como en las versiones con un patrón justo al centro.
 int ladoCajaLogo(QrImage matriz) {
   final n = matriz.moduleCount;
-  var lado = (n * .18).floor();
+  final centros = centrosAlineacion(matriz.typeNumber);
+  var lado = (n * .22).floor();
   if (lado.isEven) lado--;
-  final desde = (n - lado) ~/ 2, hasta = desde + lado - 1;
-  // Cada patrón ocupa su centro ± 2 módulos.
-  final choca = centrosAlineacion(matriz.typeNumber)
-      .any((c) => c + 2 >= desde && c - 2 <= hasta);
-  return choca ? 0 : lado;
+  for (; lado >= n * .16; lado -= 2) {
+    final desde = (n - lado) ~/ 2, hasta = desde + lado - 1;
+    // Cada patrón ocupa su centro ± 2 módulos.
+    if (!centros.any((c) => c + 2 >= desde && c - 2 <= hasta)) return lado;
+  }
+  return 0;
 }
 
 /// QR con el logo de SalvaBolsa al centro. La misma pieza sirve para la
@@ -104,55 +108,106 @@ class _QrMarcaState extends State<QrMarca> {
       CustomPaint(painter: PintorQr(matriz, logo: logo));
 }
 
-/// Dibuja el QR con un margen blanco de 4 módulos, como pide la norma. Con
-/// logo, no dibuja los módulos bajo el recuadro blanco central (excavación)
-/// y pone el isotipo dentro, con un módulo de margen.
+/// Dibuja el QR con el estilo de SalvaBolsa: módulos en puntos verde
+/// oscuro, ojos rectos de dos verdes y el isotipo al centro, sobre un
+/// recuadro blanco con los módulos excavados y un aro naranja. Mantiene el
+/// margen blanco de 4 módulos y el contraste alto.
+///
+/// Los ojos y los patrones de alineación van rectos a propósito: con
+/// esquinas redondeadas, los lectores que buscan cuadriláteros dejan de
+/// encontrar este QR, que por la longitud del token es muy denso.
 class PintorQr extends CustomPainter {
   PintorQr(this.matriz, {this.logo});
   final QrImage matriz;
   final ui.Image? logo;
 
+  /// Diámetro de cada punto, en módulos: deja ver el patrón sin perder
+  /// tinta suficiente para la cámara.
+  static const punto = .9;
+
   @override
   void paint(Canvas canvas, Size size) {
     final n = matriz.moduleCount;
-    final modulo = size.shortestSide / (n + 8);
+    final m = size.shortestSide / (n + 8);
     final caja = logo == null ? 0 : ladoCajaLogo(matriz);
     final desde = (n - caja) ~/ 2, hasta = desde + caja;
-    bool tapado(int i) => i >= desde && i < hasta;
+    bool enCaja(int f, int c) =>
+        f >= desde && f < hasta && c >= desde && c < hasta;
+
+    // Ojos (7×7) y patrones de alineación (5×5) se dibujan aparte.
+    final ojos = [(0, 0), (0, n - 7), (n - 7, 0)];
+    final centros = centrosAlineacion(matriz.typeNumber);
+    final alineacion = [
+      for (final f in centros)
+        for (final c in centros)
+          if (!ojos.any(
+            (o) => (f - o.$1 - 3).abs() <= 5 && (c - o.$2 - 3).abs() <= 5,
+          ))
+            (f, c),
+    ];
+    bool enPatron(int f, int c) =>
+        ojos.any(
+          (o) => f >= o.$1 && f < o.$1 + 7 && c >= o.$2 && c < o.$2 + 7,
+        ) ||
+        alineacion.any((a) => (f - a.$1).abs() <= 2 && (c - a.$2).abs() <= 2);
+
+    Rect celdas(int f, int c, int lado) =>
+        Rect.fromLTWH((c + 4) * m, (f + 4) * m, lado * m, lado * m);
+    final tinta = Paint()..color = verdeOscuro;
 
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
-    final tinta = Paint()..color = Colors.black;
-    for (var fila = 0; fila < n; fila++) {
-      for (var col = 0; col < n; col++) {
-        if (tapado(fila) && tapado(col)) continue;
-        if (matriz.isDark(fila, col)) {
-          canvas.drawRect(
-            Rect.fromLTWH(
-              (col + 4) * modulo,
-              (fila + 4) * modulo,
-              modulo + .5,
-              modulo + .5,
-            ),
-            tinta,
-          );
-        }
+    for (var f = 0; f < n; f++) {
+      for (var c = 0; c < n; c++) {
+        if (!matriz.isDark(f, c) || enCaja(f, c) || enPatron(f, c)) continue;
+        canvas.drawCircle(
+          Offset((c + 4.5) * m, (f + 4.5) * m),
+          m * punto / 2,
+          tinta,
+        );
       }
+    }
+
+    // Marco de un módulo de grosor y centro sólido de 3×3 (o 1×1).
+    void patron(Rect r, Color centro) {
+      canvas.drawPath(
+        Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect(r)
+          ..addRect(r.deflate(m)),
+        tinta,
+      );
+      canvas.drawRect(r.deflate(2 * m), Paint()..color = centro);
+    }
+
+    for (final (f, c) in ojos) {
+      patron(celdas(f, c, 7), verde);
+    }
+    for (final (f, c) in alineacion) {
+      patron(celdas(f - 2, c - 2, 5), verdeOscuro);
     }
 
     final imagen = logo;
     if (imagen == null || caja == 0) return;
-    final recuadro = Rect.fromLTWH(
-      (desde + 4) * modulo,
-      (desde + 4) * modulo,
-      caja * modulo,
-      caja * modulo,
+    final recuadro = celdas(desde, desde, caja);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(recuadro, Radius.circular(2 * m)),
+      Paint()..color = const Color(0xffffffff),
     );
-    // Cubre también el medio píxel que los módulos vecinos dibujan de más.
-    canvas.drawRect(recuadro, Paint()..color = const Color(0xffffffff));
+    // Aro naranja de la marca, dentro del recuadro excavado.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        recuadro.deflate(.5 * m),
+        Radius.circular(1.6 * m),
+      ),
+      Paint()
+        ..color = naranja
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .35 * m,
+    );
     canvas.drawImageRect(
       imagen,
       Offset.zero & Size(imagen.width.toDouble(), imagen.height.toDouble()),
-      recuadro.deflate(modulo),
+      recuadro.deflate(1.4 * m),
       Paint()
         ..filterQuality = FilterQuality.high
         ..isAntiAlias = true,

@@ -68,6 +68,8 @@ void main() {
     expect(m.errorCorrectLevel, QrErrorCorrectLevel.high);
     expect(m.typeNumber, 20);
     expect(m.moduleCount, 97);
+    // El token típico lleva el logo grande: 21 de 97 módulos (21,6 %).
+    expect(ladoCajaLogo(m), 21);
   });
 
   test('los patrones de alineación coinciden con la norma', () {
@@ -80,12 +82,12 @@ void main() {
     expect(centrosAlineacion(40), [6, 30, 58, 86, 114, 142, 170]);
   });
 
-  test('de la versión 14 a la 20 el logo mide 16-20 % y no tapa '
+  test('de la versión 14 a la 20 el logo mide 16-22 % y no tapa '
       'patrones de alineación', () {
     for (var v = 14; v <= 20; v++) {
       final m = conVersion(v);
       final lado = ladoCajaLogo(m);
-      expect(lado / m.moduleCount, inInclusiveRange(.16, .20), reason: 'v$v');
+      expect(lado / m.moduleCount, inInclusiveRange(.16, .22), reason: 'v$v');
       final desde = (m.moduleCount - lado) ~/ 2, hasta = desde + lado - 1;
       for (final c in centrosAlineacion(v)) {
         expect(c + 2 < desde || c - 2 > hasta, isTrue, reason: 'v$v, $c');
@@ -130,7 +132,9 @@ void main() {
     expect(pintor(t).matriz.errorCorrectLevel, QrErrorCorrectLevel.high);
   });
 
-  testWidgets('excava el centro y deja blanco el margen del logo', (t) async {
+  testWidgets('excava el centro, deja blanco el borde y pinta el aro naranja', (
+    t,
+  ) async {
     await t.pumpWidget(enCaja(tokenFicticio()));
     await esperarLogo(t);
     final p = pintor(t);
@@ -149,13 +153,18 @@ void main() {
           datos.getUint8(i + 2) == 255;
     }
 
-    // Recuadro de 17 módulos que empieza en el módulo 40 (+4 de margen):
-    // el primer módulo de cada borde queda blanco.
-    const inicio = (40 + 4) * 5, fin = (40 + 17 + 4) * 5;
-    for (var x = inicio + 1; x < fin - 1; x += 2) {
-      expect(blanco(x, inicio + 2), isTrue, reason: 'borde superior $x');
-      expect(blanco(x, fin - 3), isTrue, reason: 'borde inferior $x');
+    // Recuadro de 21 módulos que empieza en el módulo 38 (+4 de margen): su
+    // borde queda blanco y, medio módulo adentro, está el aro naranja.
+    const inicio = (38 + 4) * 5, fin = (38 + 21 + 4) * 5;
+    for (var x = inicio + 12; x < fin - 12; x += 2) {
+      expect(blanco(x, inicio), isTrue, reason: 'borde superior $x');
+      expect(blanco(x, fin - 1), isTrue, reason: 'borde inferior $x');
     }
+    final aro = ((inicio + 2) * lado + lado ~/ 2) * 4;
+    expect(
+      [datos.getUint8(aro), datos.getUint8(aro + 1), datos.getUint8(aro + 2)],
+      [0xff, 0xb7, 0x4d],
+    );
     // La quiet zone de 4 módulos sigue blanca.
     for (var x = 0; x < lado; x += 7) {
       expect(blanco(x, 10), isTrue);

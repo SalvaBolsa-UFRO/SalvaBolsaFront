@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -351,7 +352,62 @@ class _Codigo extends StatelessWidget {
           ],
         ),
       ),
+      const SizedBox(height: 12),
+      _CopiarCodigo(c.codigoRespaldo),
     ],
+  );
+}
+
+/// Copia el código de respaldo de un toque y lo confirma por 2 segundos.
+class _CopiarCodigo extends StatefulWidget {
+  const _CopiarCodigo(this.codigo);
+  final String codigo;
+  @override
+  State<_CopiarCodigo> createState() => _CopiarCodigoState();
+}
+
+class _CopiarCodigoState extends State<_CopiarCodigo> {
+  Timer? volver;
+  bool copiado = false;
+
+  Future<void> copiar() async {
+    await Clipboard.setData(ClipboardData(text: widget.codigo));
+    if (!mounted) return;
+    volver?.cancel();
+    setState(() => copiado = true);
+    volver = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => copiado = false);
+    });
+  }
+
+  @override
+  void didUpdateWidget(_CopiarCodigo anterior) {
+    super.didUpdateWidget(anterior);
+    // Al renovarse la credencial cambia el código: el aviso ya no aplica.
+    if (anterior.codigo != widget.codigo) {
+      volver?.cancel();
+      copiado = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    volver?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Boton(
+      copiado ? 'Código copiado' : 'Copiar código',
+      icono: copiado ? Lucide.copyCheck : Lucide.copy,
+      variante: Variante.claro,
+      etiqueta: copiado
+          ? 'Código de respaldo copiado'
+          : 'Copiar el código de respaldo',
+      alPulsar: copiar,
+    ),
   );
 }
 
