@@ -2,6 +2,11 @@
 
 Aplicación Flutter de SalvaBolsa para web, Android e iOS: los vecinos descubren y rescatan bolsas sorpresa, y los comercios publican bolsas y validan retiros. Consume la API REST del repositorio backend SalvaBolsa (`/api/v1`).
 
+**Android** · [Descargar SalvaBolsa.apk](https://github.com/SalvaBolsa-UFRO/SalvaBolsaFront/releases/latest/download/SalvaBolsa.apk)
+· [Ver versiones y novedades](https://github.com/SalvaBolsa-UFRO/SalvaBolsaFront/releases)
+
+La descarga directa estará disponible a partir de la primera versión publicada.
+
 ## Requisitos
 
 - Flutter 3.50.1 (Dart 3.14), la versión fijada en `.fvmrc`.
@@ -90,6 +95,10 @@ El trabajo se integra en `develop`. La publicación de la web se hace desde `mai
 Cuando pasan las pruebas de un `push` a `main`, GitHub Actions también genera
 un [APK de Android para pruebas](docs/movil.md#descargar-el-apk-desde-github)
 que se puede descargar durante 14 días.
+
+Una etiqueta estable como `v1.2.3` sobre un commit integrado en `main` publica
+el APK firmado en GitHub Releases con notas automáticas. Antes de etiquetar,
+configura la [firma y el entorno de publicación](docs/releases-android.md).
 
 ## Despliegue en la VPS
 

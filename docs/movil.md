@@ -4,6 +4,17 @@ La misma app Flutter de la web, con la capa de plataforma del teléfono en `lib/
 
 ## Descargar el APK desde GitHub
 
+Para instalar la versión estable usa [Descargar SalvaBolsa.apk](https://github.com/SalvaBolsa-UFRO/SalvaBolsaFront/releases/latest/download/SalvaBolsa.apk).
+En [Releases](https://github.com/SalvaBolsa-UFRO/SalvaBolsaFront/releases) puedes
+consultar las novedades y elegir versiones anteriores. El enlace directo se activa
+con la primera publicación. Para mantener la firma entre actualizaciones sigue la
+[guía de publicación](releases-android.md).
+
+Si tienes un APK de prueba con otra firma, Android puede pedir que lo desinstales
+antes de instalar la versión estable. Esto elimina los datos locales de la app.
+
+### APK temporal de main
+
 Cada `push` a `main`, incluido un merge, genera un APK universal cuando pasan
 el análisis y las pruebas. El trabajo **Generar APK de Android** se ejecuta
 en paralelo al despliegue web. Si falla el envío por SSH, el APK se puede
@@ -20,7 +31,7 @@ GitHub entrega [el archivo APK directamente](https://github.com/actions/upload-a
 El número de ejecución se usa como `versionCode`. El APK se compila en modo
 `release` con la firma de prueba del proyecto. La clave puede cambiar entre
 ejecutores de GitHub y Android puede rechazar una actualización sobre una
-instalación anterior. Para distribuir actualizaciones se necesita una firma estable.
+instalación anterior. Usa la versión de Releases para distribuir actualizaciones.
 
 La compilación lee la variable `API_URL` del entorno `vps` del frontend, igual
 que la web. Usa la URL HTTPS completa, por ejemplo `https://salvabolsa.example/api/v1`.
@@ -49,5 +60,5 @@ flutter build apk --release --dart-define=API_URL=https://<servidor>/api/v1
 
 - Sin `--dart-define`, la app usa `http://127.0.0.1:8000/api/v1` y en release no conecta.
 - La pasarela de pago también debe ser https.
-- Por ahora el release se firma con la clave de debug (`android/app/build.gradle.kts`):
-  sirve para probar en un teléfono, no para publicar en Google Play.
+- Por defecto la compilación local usa la firma de prueba. El workflow de etiquetas
+  compila sin firma y ejecuta la firma permanente en un trabajo separado.
