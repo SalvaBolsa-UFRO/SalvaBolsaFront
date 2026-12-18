@@ -48,9 +48,13 @@ String? leerRut(String texto) {
   return m == null ? null : '${m[1]}-${m[2]}';
 }
 
-/// Dígito verificador con el algoritmo de módulo 11 (RF-02).
+/// RUT comercial: descarta números de relleno aunque pasen el módulo 11.
 bool rutValido(String rut) {
-  final partes = rut.split('-');
+  final normalizado = leerRut(rut);
+  if (normalizado == null) return false;
+  final partes = normalizado.split('-');
+  final numero = partes.first.replaceFirst(RegExp(r'^0+'), '');
+  if (numero.length < 7 || numero.split('').toSet().length == 1) return false;
   var suma = 0, factor = 2;
   for (final d in partes[0].split('').reversed) {
     suma += int.parse(d) * factor;
