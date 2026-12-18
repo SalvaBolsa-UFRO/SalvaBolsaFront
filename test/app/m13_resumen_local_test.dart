@@ -164,6 +164,33 @@ void main() {
     expect(find.text('19:00–19:45'), findsOneWidget);
   });
 
+  testWidgets(
+    'perfil: conserva los minutos y descarta las horas incompatibles',
+    (t) async {
+      final api = ApiDinero();
+      api.perfil['horaCierre'] = '20:10';
+      api.perfil['horarioHabitualRetiro'] = {'inicio': '19:35', 'fin': '20:05'};
+      await abrir(t, '/comercio/local', api: api, ancho: 390);
+      await pulsar(t, boton('Editar datos'));
+      expect(find.text('19:35'), findsOneWidget);
+      expect(find.text('20:05'), findsOneWidget);
+      await elegir(t, 2, '20:00');
+      await elegir(t, 3, '20:10');
+      await elegir(t, 1, '19:45');
+      expect(find.text('Horario habitual de retiro: hasta'), findsNothing);
+      await pulsar(t, boton('Guardar cambios'));
+      expect(api.cambiosLocal, isEmpty);
+      expect(find.text('Elige desde qué hora se retira.'), findsOneWidget);
+      await elegir(t, 2, '19:30');
+      await elegir(t, 3, '19:45');
+      await pulsar(t, boton('Guardar cambios'));
+      expect(api.cambiosLocal.single['horarioHabitualRetiro'], {
+        'inicio': '19:30',
+        'fin': '19:45',
+      });
+    },
+  );
+
   testWidgets('perfil del local: rechazos del servidor junto al campo', (
     t,
   ) async {
