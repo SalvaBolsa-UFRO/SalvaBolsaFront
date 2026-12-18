@@ -7,6 +7,7 @@ import '../../services/cuentas.dart';
 import '../../widgets/formulario.dart';
 import '../../widgets/iconos.dart';
 import '../../widgets/piezas.dart';
+import '../comercio/local/horario_retiro.dart';
 import 'piezas_cuentas.dart';
 import 'validacion_cuentas.dart';
 
@@ -39,11 +40,14 @@ const _campos = [
 class _RegistroComercioState extends State<RegistroComercio> {
   final textos = {
     for (final c in _campos)
-      if (c != 'local.comuna' && c != 'aceptaTerminos')
+      if (c != 'local.comuna' &&
+          c != 'aceptaTerminos' &&
+          !c.startsWith('local.hora'))
         c: TextEditingController(),
   };
   final focos = {for (final c in _campos) c: FocusNode()};
   String? comuna, error, nombreLocal, correoPendiente;
+  String? cierre, inicio, fin;
   bool acepta = false, enviando = false;
   Map<String, String> errores = {};
 
@@ -66,9 +70,9 @@ class _RegistroComercioState extends State<RegistroComercio> {
       direccion: t('local.direccion'),
       comuna: comuna,
       telefonoLocal: t('local.telefonoContacto'),
-      cierre: t('local.horaCierre'),
-      inicio: t('local.horarioHabitualRetiro.inicio'),
-      fin: t('local.horarioHabitualRetiro.fin'),
+      cierre: cierre ?? '',
+      inicio: inicio ?? '',
+      fin: fin ?? '',
       acepta: acepta,
     );
     setState(() => error = null);
@@ -159,7 +163,6 @@ class _RegistroComercioState extends State<RegistroComercio> {
         ],
       );
     }
-    const hora = 'Formato de 24 horas. Ejemplo: 20:30.';
     return PaginaCuenta(
       titulo: 'Registrar mi comercio',
       bajada:
@@ -235,26 +238,19 @@ class _RegistroComercioState extends State<RegistroComercio> {
                 foco: focos['local.telefonoContacto'],
                 error: errores['local.telefonoContacto'],
               ),
-              texto(
-                'local.horaCierre',
-                'Hora de cierre',
-                ayuda: hora,
-                corto: true,
-                teclado: TextInputType.datetime,
-              ),
-              texto(
-                'local.horarioHabitualRetiro.inicio',
-                'Horario habitual de retiro: desde',
-                ayuda: hora,
-                corto: true,
-                teclado: TextInputType.datetime,
-              ),
-              texto(
-                'local.horarioHabitualRetiro.fin',
-                'Horario habitual de retiro: hasta',
-                ayuda: 'Debe terminar a más tardar a la hora de cierre.',
-                corto: true,
-                teclado: TextInputType.datetime,
+              HorarioRetiro(
+                cierre: cierre,
+                inicio: inicio,
+                fin: fin,
+                focos: focos,
+                errores: errores,
+                prefijo: 'local.',
+                alCambiar: (nuevoCierre, desde, hasta) => setState(() {
+                  cierre = nuevoCierre;
+                  inicio = desde;
+                  fin = hasta;
+                  errores.removeWhere((k, _) => k.startsWith('local.hora'));
+                }),
               ),
               CasillaTerminos(
                 marcada: acepta,

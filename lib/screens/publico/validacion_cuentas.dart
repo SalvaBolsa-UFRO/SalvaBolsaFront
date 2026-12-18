@@ -142,7 +142,7 @@ Resultado validarComercio({
   final horaCierre = leerHora(cierre),
       horaInicio = leerHora(inicio),
       horaFin = leerHora(fin);
-  const errorHora = 'Escribe una hora de 24 horas. Ejemplo: 20:30.';
+  const errorHora = 'Elige una hora.';
   final errores = <String, String>{
     'responsable.nombre': ?revisarTexto(
       nombre,
