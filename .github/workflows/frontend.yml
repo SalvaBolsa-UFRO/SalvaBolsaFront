@@ -35,6 +35,8 @@ jobs:
         if: github.ref_type == 'tag'
         id: etiqueta
         run: python3 .github/scripts/version_android.py "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - name: Probar las reglas de publicación de Android
+        run: python3 -B -m unittest discover -s .github/scripts
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .fvmrc
